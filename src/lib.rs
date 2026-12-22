@@ -796,4 +796,17 @@ mod tests {
         let after = after_keep_last_log("others", &[others[0], others[1], ("ytm-rs.log", "last"), others[2]]);
         assert_eq!(after, files(&[("aeri.prev.log", "last"), others[0], others[1], others[2]]));
     }
+
+    /// Reopening the app must resume the one Android instance, not make a new one: a fresh
+    /// instance reruns `main`, and `data_dir()` then panics with "no home directory", which
+    /// leaves the app black on return and stops playback. Keep `MainActivity` single-task so
+    /// that bug can't come back.
+    #[test]
+    fn the_android_activity_stays_a_single_task() {
+        let manifest = include_str!("../android/app/src/main/AndroidManifest.xml");
+        assert!(
+            manifest.contains("android:launchMode=\"singleTask\""),
+            "MainActivity must keep android:launchMode=\"singleTask\""
+        );
+    }
 }
