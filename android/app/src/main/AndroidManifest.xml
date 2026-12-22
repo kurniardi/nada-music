@@ -17,6 +17,7 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <!-- The Rust library (libytm_rs.so) that holds android_main. -->
             <meta-data android:name="android.app.lib_name" android:value="ytm_rs" />

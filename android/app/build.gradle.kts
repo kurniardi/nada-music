@@ -2,6 +2,11 @@ plugins {
     id("com.android.application")
 }
 
+base {
+    // The APK is nada-<variant>.apk, not app-<variant>.apk.
+    archivesName = "nada"
+}
+
 android {
     namespace = "id.nada.music"
     compileSdk = 36
@@ -10,8 +15,8 @@ android {
         applicationId = "id.nada.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.5.0-android"
+        versionCode = 2
+        versionName = "0.5.1-android"
     }
 
     compileOptions {

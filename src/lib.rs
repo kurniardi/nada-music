@@ -682,10 +682,27 @@ pub fn data_dir() -> std::path::PathBuf {
         return dir.join("data");
     }
     #[cfg(target_os = "android")]
-    if let Some(dir) = ANDROID_APP.get().and_then(|app| app.internal_data_path()) {
-        return dir;
-    }
-    directories::ProjectDirs::from("", "", "ytm-rs").expect("no home directory").data_dir().to_path_buf()
+    return android_data_dir();
+    #[cfg(not(target_os = "android"))]
+    return directories::ProjectDirs::from("", "", "ytm-rs").expect("no home directory").data_dir().to_path_buf();
+}
+
+/// The app's own folder on Android, resolved once and kept. The activity can be recreated
+/// (e.g. reopened from the player notification), which runs `android_main` again; the
+/// `OnceLock` then still holds the first, now-destroyed `AndroidApp`, whose
+/// `internal_data_path()` returns None. Caching the first, valid answer keeps every later
+/// call from falling through to a desktop path that has no home directory here, which
+/// panicked and left the app black on return.
+#[cfg(target_os = "android")]
+fn android_data_dir() -> std::path::PathBuf {
+    static DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        ANDROID_APP
+            .get()
+            .and_then(|app| app.internal_data_path())
+            .expect("Android gives the app an internal data path")
+    })
+    .clone()
 }
 
 #[cfg(test)]
