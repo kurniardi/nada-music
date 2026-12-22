@@ -4,10 +4,12 @@
 # hub: src/backend.rs
 # hub: src/i18n.rs
 # hub: src/innertube.rs
+# hub: src/lib.rs
 # hub: src/locale.rs
 # hub: src/main.rs
 # hub: src/model.rs
 # hub: src/proxy.rs
+# hub: src/rfd.rs
 # hub: src/ui/actions.rs
 # hub: src/ui/dialogs.rs
 # hub: src/ui/mod.rs
@@ -31,7 +33,7 @@
           - src/sing/**
           - "src/{awake,chromecast,destination,heatmap,hook,jsc,lookups,m4a,node,opus,quality,sources,sponsorblock,stream,video,webmusic,ytdlp}.rs"
           - "src/testdata/{flac-16-44.oga,opus-chirp.webm,opus.webm,ramp-16-44.flac,ramp-24-48.m4a,ramp-24-96.flac,ramp-24-96-dash.mp4,vorbis.ogg,vorbis.webm}"
-          - "src/ui/{ab_loop,hook_preview,playback,queue,resume,seek_wheel,shuffle,sing,song_sound,volume_wheel}.rs"
+          - "src/ui/{ab_loop,android,hook_preview,playback,queue,resume,seek_wheel,shuffle,sing,song_sound,volume_wheel}.rs"
           - assets/ejs/**
           - vendor/souvlaki/**
 
