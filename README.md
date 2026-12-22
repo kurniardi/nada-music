@@ -6,6 +6,8 @@
 <br>
 **YouTube Music untuk Android — cepat, native, tanpa browser tersembunyi di dalam.**
 
+[![Latest release](https://img.shields.io/github/v/release/kurniardi/nada-music?style=flat-square&color=3ddc84&label=release)](../../releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/kurniardi/nada-music/total?style=flat-square&color=ff4e45&label=downloads)](../../releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-5a3fff?style=flat-square)](LICENSE)
 ![Platform: Android 8+](https://img.shields.io/badge/Android-8.0%2B%20(arm64)-3ddc84?style=flat-square&logo=android&logoColor=white)
 [![Fork of Aeri](https://img.shields.io/badge/fork%20of-Aeri%20(ytm--rs)-ff4e45?style=flat-square)](https://github.com/grapedjuice/ytm-rs)
