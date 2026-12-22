@@ -3252,42 +3252,22 @@ fn remote_shown(ui: &Ui, url: &str, rect: Rect, radius: f32, uv: Rect, tint: Col
     remote_shown_with(ui, url, rect, radius, tint, |_| uv)
 }
 
-/// Fade state for a remote image, keyed by url: absent = never loaded, `Some(None)` =
-/// waiting for its first load, `Some(Some(t))` = fading in (or faded in) since `t`.
-/// The alpha to draw a ready image at, and the state to store back. Once an image has
-/// fully faded in it stays opaque, so when its texture is dropped under memory pressure and
-/// reloaded (scrolling a grid off and back), it reappears instead of fading again.
-fn fade_ready(state: Option<Option<f64>>, now: f64, fade: f64) -> (f32, Option<f64>) {
-    match state {
-        Some(Some(t0)) if now - t0 < fade => (((now - t0) / fade) as f32, Some(t0)),
-        Some(Some(t0)) => (1.0, Some(t0)),
-        Some(None) => (0.0, Some(now)),
-        // Ready without ever being seen loading (already decoded): show it at once, and mark
-        // it seen so a later reload doesn't fade it in.
-        None => (1.0, Some(f64::NEG_INFINITY)),
-    }
-}
-
-/// While a remote image is still loading: whether to reset its state to waiting, and
-/// whether to show the loading shimmer. One that already faded in does neither, so its
-/// brief reload shows the quiet placeholder rather than a shimmer and another fade.
-fn fade_pending(state: Option<Option<f64>>) -> (bool, bool) {
-    match state {
-        Some(Some(_)) => (false, false),
-        _ => (true, true),
-    }
-}
-
 fn remote_shown_with(ui: &Ui, url: &str, rect: Rect, radius: f32, tint: Color32, uv_for: impl FnOnce(Vec2) -> Rect) -> bool {
     let fade = 0.22 / f64::from(theme::anim_speed());
     let ctx = ui.ctx();
     let now = ctx.input(|i| i.time);
     let id = egui::Id::unique(("img-fade", url));
-    let state = ctx.data(|d| d.get_temp::<Option<f64>>(id));
     match egui::Image::new(url).load_for_size(ctx, rect.size()) {
         Ok(egui::load::TexturePoll::Ready { texture }) => {
-            let (a, t0) = fade_ready(state, now, fade);
-            ctx.data_mut(|d| d.insert_temp(id, Some(t0)));
+            // Fade only what was seen loading; Some(None) = waiting, Some(Some(t)) = fading since t.
+            let a = match ctx.data(|d| d.get_temp::<Option<f64>>(id)) {
+                Some(Some(t0)) if now - t0 < fade => ((now - t0) / fade) as f32,
+                Some(None) => {
+                    ctx.data_mut(|d| d.insert_temp(id, Some(now)));
+                    0.0
+                }
+                _ => 1.0,
+            };
             if a < 1.0 {
                 ctx.request_repaint();
             }
@@ -3295,46 +3275,14 @@ fn remote_shown_with(ui: &Ui, url: &str, rect: Rect, radius: f32, tint: Color32,
             paint_texture(ui, texture, rect, radius, uv, tint.gamma_multiply(theme::ease_out(a)));
         }
         Ok(egui::load::TexturePoll::Pending { .. }) => {
-            let (reset, shimmer) = fade_pending(state);
-            if reset {
-                ctx.data_mut(|d| d.insert_temp::<Option<f64>>(id, None));
-            }
-            if shimmer {
-                shimmer_band(ui, rect, radius, now);
-            }
+            ctx.data_mut(|d| d.insert_temp::<Option<f64>>(id, None));
+            shimmer_band(ui, rect, radius, now);
             ctx.request_repaint_after(std::time::Duration::from_millis(66));
         }
         // A failed image keeps its plain placeholder.
         Err(_) => return false,
     }
     true
-}
-
-#[cfg(test)]
-mod cover_fade_tests {
-    use super::{fade_pending, fade_ready};
-
-    #[test]
-    fn a_shown_cover_does_not_fade_again_after_its_texture_is_dropped() {
-        let fade = 0.22;
-        // First time: pending marks it waiting and shows the shimmer.
-        assert_eq!(fade_pending(None), (true, true));
-        // Ready after waiting: the fade starts from zero.
-        assert_eq!(fade_ready(Some(None), 10.0, fade), (0.0, Some(10.0)));
-        // Partway through the fade.
-        let (a, _) = fade_ready(Some(Some(10.0)), 10.0 + fade / 2.0, fade);
-        assert!((a - 0.5).abs() < 1e-6, "{a}");
-        // Faded in.
-        assert_eq!(fade_ready(Some(Some(10.0)), 11.0, fade), (1.0, Some(10.0)));
-        // Texture dropped and reloading: a seen cover is not reset and shows no shimmer...
-        assert_eq!(fade_pending(Some(Some(10.0))), (false, false));
-        // ...and when it is ready again it is opaque at once, not faded from zero.
-        assert_eq!(fade_ready(Some(Some(10.0)), 50.0, fade), (1.0, Some(10.0)));
-        // Ready without ever being seen loading: opaque, and marked seen so it won't fade later.
-        let (a, t0) = fade_ready(None, 5.0, fade);
-        assert_eq!(a, 1.0);
-        assert!(t0.is_some_and(f64::is_infinite));
-    }
 }
 
 /// A loaded picture into `rect`, its corners rounded the way the theme rounds them.
