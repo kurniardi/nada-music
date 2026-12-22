@@ -1576,6 +1576,13 @@ fn collection_duration(seconds: u64) -> String {
     }
 }
 
+/// Cover size and the gap to the title in a collection header. A 232 px cover sits beside the
+/// title only on a wide page; on a phone it shrinks and the gap narrows so the title column
+/// keeps a usable width instead of wrapping one letter per line.
+fn header_cover(width: f32) -> (f32, f32) {
+    if width < 560.0 { ((width - 210.0).clamp(120.0, 232.0), 16.0) } else { (232.0, 26.0) }
+}
+
 fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     if app.opened(id).is_none() {
         placeholder(app, ui, now, 1, 232.0);
@@ -1622,8 +1629,11 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     // Your own playlist's cover opens Edit playlist, where its picture changes too.
     let editable = app.logged_in && !is_album && c.owned && !matches!(id, "LM" | "SE");
     let preview = is_album && !c.thumbs.is_empty();
+    let header_w = ui.available_width();
+    let header_narrow = header_w < 560.0;
+    let (cover_px, cover_gap) = header_cover(header_w);
     ui.horizontal_top(|ui| {
-        let (img, img_resp) = ui.allocate_exact_size(Vec2::splat(232.0), if editable || preview { Sense::click() } else { Sense::hover() });
+        let (img, img_resp) = ui.allocate_exact_size(Vec2::splat(cover_px), if editable || preview { Sense::click() } else { Sense::hover() });
         let img = if look.app.header_art_hover != 1.0 { Rect::from_center_size(img.center(), img.size() * (1.0 + (look.app.header_art_hover - 1.0) * theme::anim_bool(ui.ctx(), "header-art-h", img_resp.hovered(), 0.2))) } else { img };
         match look.app.header_art_shadow {
             Some([sy, sb, sa]) => widgets::soft_shadow(ui, img.translate(vec2(0.0, sy)), 10.0, sb, sa),
@@ -1656,7 +1666,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
                 acts.push(Action::PreviewAlbumCover(c.thumbs.clone()));
             }
         }
-        ui.add_space(26.0);
+        ui.add_space(cover_gap);
         ui.vertical(|ui| {
             let full = ui.available_width();
             ui.add_space(24.0);
@@ -1675,7 +1685,10 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
                         ui.label(RichText::new(kind.to_uppercase()).font(theme::semibold(12.0)).color(theme::text_dim()));
                     }
                 }
-                ui.label(RichText::new(&c.title).font(theme::weighted(look.app.header_title_weight, look.app.header_title_px)).color(theme::text()));
+                // On a phone a long single word at the full title size would itself wrap letter
+                // by letter in the narrow column, so cap the size there.
+                let title_px = if header_narrow { look.app.header_title_px.min(26.0) } else { look.app.header_title_px };
+                ui.label(RichText::new(&c.title).font(theme::weighted(look.app.header_title_weight, title_px)).color(theme::text()));
                 ui.add_space(2.0);
                 let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
                 widgets::linked_text(ui, r.min, &c.byline(), &c.artists, theme::regular(15.0), theme::text_dim(), r.width(), acts);
@@ -1965,7 +1978,14 @@ fn artist(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     if scrim > 0.002 {
         super::shell::picture_wash(ui.painter(), hero, egui::CornerRadius::same(theme::corner(14.0) as u8), theme::corner(14.0), egui::Rangef::new(base.y - 210.0, base.y - 110.0), 0.0, scrim);
     }
-    ui.painter().text(base - vec2(0.0, 44.0), Align2::LEFT_BOTTOM, &a.name, theme::bold(58.0), Color32::WHITE);
+    // Scale the name down so it fits the hero's width instead of running off the right edge on a
+    // narrow (phone) banner.
+    let name_avail = hero.width() - 48.0;
+    let name_px = {
+        let w0 = ui.painter().layout_no_wrap(a.name.clone(), theme::bold(58.0), Color32::WHITE).rect.width();
+        if w0 > name_avail { (58.0 * name_avail / w0).max(28.0) } else { 58.0 }
+    };
+    ui.painter().text(base - vec2(0.0, 44.0), Align2::LEFT_BOTTOM, &a.name, theme::bold(name_px), Color32::WHITE);
     let numbers: Vec<String> = [
         a.subscribers.map(|s| crate::tr!("status-subscribers", count = s, shown = crate::i18n::count(s))),
         a.monthly_audience.map(|m| crate::tr!("status-monthly-audience", count = m, shown = crate::i18n::count(m))),
@@ -6538,6 +6558,24 @@ fn theme_card_of(ui: &mut Ui, card: ThemeCard, w: f32, selected: bool, accent: C
     resp.on_hover_ui(|ui| {
         ui.add(egui::Label::new(egui::RichText::new(card.tip).font(theme::regular(12.0)).color(theme::text_dim())).extend());
     })
+}
+
+#[cfg(test)]
+mod header_layout_tests {
+    use super::header_cover;
+
+    #[test]
+    fn header_cover_keeps_title_room_on_a_phone() {
+        // At phone widths the cover and gap must leave the title column wide enough that a word
+        // does not wrap letter by letter, and the cover must stay visible.
+        for w in [320.0_f32, 360.0, 412.0, 480.0, 540.0] {
+            let (cover, gap) = header_cover(w);
+            assert!(w - cover - gap >= 180.0, "title column too narrow at {w}: {}", w - cover - gap);
+            assert!((120.0..=232.0).contains(&cover), "cover out of range at {w}: {cover}");
+        }
+        // A wide page keeps the full 232 px cover beside the title.
+        assert_eq!(header_cover(1200.0), (232.0, 26.0));
+    }
 }
 
 #[cfg(test)]
