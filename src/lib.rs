@@ -809,4 +809,14 @@ mod tests {
             "MainActivity must keep android:launchMode=\"singleTask\""
         );
     }
+
+    /// The app's About screen shows `CARGO_PKG_VERSION`, while the APK's package version is
+    /// `versionName` in build.gradle.kts. If they drift, a release installs as the new
+    /// version but still shows the old one in About. Keep them in step.
+    #[test]
+    fn the_android_version_matches_the_crate() {
+        let gradle = include_str!("../android/app/build.gradle.kts");
+        let want = format!("versionName = \"{}-android\"", env!("CARGO_PKG_VERSION"));
+        assert!(gradle.contains(&want), "build.gradle.kts must set {want}");
+    }
 }
