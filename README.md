@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🎵 Nada
+<img src="docs/android/logo.png" alt="Nada logo" width="120">
+
+# Nada
 
 **YouTube Music for Android — fast, native, no hidden browser inside.**
 <br>
