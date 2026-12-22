@@ -16,6 +16,8 @@
 //! (loose, or in another list's folder) stays where it is. With `per_artist` on too, an
 //! album's folder goes in one named after its artist.
 
+#[cfg(target_os = "android")]
+use crate::rfd;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -151,6 +153,12 @@ fn music_folder_or(other: Option<std::ffi::OsString>) -> PathBuf {
     if let Some(dir) = other.filter(|d| !d.is_empty()) {
         return dir.into();
     }
+    // ponytail: the first storage's Music folder, where an app may write without asking.
+    // `Environment.getExternalStoragePublicDirectory` through the Java side if a phone
+    // ever has it elsewhere.
+    #[cfg(target_os = "android")]
+    return PathBuf::from("/storage/emulated/0/Music");
+    #[cfg(not(target_os = "android"))]
     directories::UserDirs::new()
         .and_then(|u| u.audio_dir().map(Path::to_path_buf).or_else(|| Some(u.home_dir().join("Music"))))
         .unwrap_or_else(|| PathBuf::from("."))

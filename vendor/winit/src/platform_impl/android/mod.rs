@@ -34,6 +34,10 @@ pub(crate) use crate::icon::NoIcon as PlatformIcon;
 
 static HAS_FOCUS: AtomicBool = AtomicBool::new(true);
 
+// ytm-rs: what the on-screen keyboard has typed since it was last shown. GameActivity
+// keeps the text itself and only reports the whole of it; see `InputEvent::TextEvent`.
+static SOFT_TEXT: Mutex<String> = Mutex::new(String::new());
+
 /// Returns the minimum `Option<Duration>`, taking into account that `None`
 /// equates to an infinite timeout, not a zero timeout (so can't just use
 /// `Option::min`)
@@ -471,6 +475,51 @@ impl<T: 'static> EventLoop<T> {
                         };
                         callback(event, self.window_target());
                     },
+                }
+            },
+            // ytm-rs: the on-screen keyboard types into GameActivity's own buffer, and this
+            // says what the buffer holds now. What changed at its end goes on as key
+            // presses: a Backspace for each character gone, then the new text.
+            // An edit in the middle of the buffer is sent as retyping from there on.
+            InputEvent::TextEvent(state) => {
+                let old = std::mem::replace(&mut *SOFT_TEXT.lock().unwrap(), state.text.clone());
+                let same = old.chars().zip(state.text.chars()).take_while(|(a, b)| a == b).count();
+                let mut key = |logical_key: crate::keyboard::Key, code, text: Option<&str>| {
+                    for state in [event::ElementState::Pressed, event::ElementState::Released] {
+                        let pressed = state == event::ElementState::Pressed;
+                        let event = event::Event::WindowEvent {
+                            window_id: window::WindowId(WindowId),
+                            event: event::WindowEvent::KeyboardInput {
+                                device_id: event::DeviceId(DeviceId(0)),
+                                event: event::KeyEvent {
+                                    state,
+                                    physical_key: code,
+                                    logical_key: logical_key.clone(),
+                                    location: crate::keyboard::KeyLocation::Standard,
+                                    repeat: false,
+                                    text: text.filter(|_| pressed).map(smol_str::SmolStr::new),
+                                    platform_specific: KeyEventExtra {},
+                                },
+                                is_synthetic: false,
+                            },
+                        };
+                        callback(event, self.window_target());
+                    }
+                };
+                use crate::keyboard::{Key, KeyCode, NamedKey, NativeKeyCode, PhysicalKey};
+                for _ in same..old.chars().count() {
+                    key(Key::Named(NamedKey::Backspace), PhysicalKey::Code(KeyCode::Backspace), None);
+                }
+                let added: String = state.text.chars().skip(same).collect();
+                // A line break is the keyboard's Enter (search, send), not text.
+                for (i, part) in added.split('\n').enumerate() {
+                    if i > 0 {
+                        key(Key::Named(NamedKey::Enter), PhysicalKey::Code(KeyCode::Enter), None);
+                    }
+                    if !part.is_empty() {
+                        let unknown = PhysicalKey::Unidentified(NativeKeyCode::Unidentified);
+                        key(Key::Character(part.into()), unknown, Some(part));
+                    }
                 }
             },
             _ => {
@@ -917,6 +966,9 @@ impl Window {
 
     pub fn set_ime_allowed(&self, allowed: bool) {
         if allowed {
+            // ytm-rs: each field starts the keyboard's buffer empty (see SOFT_TEXT).
+            SOFT_TEXT.lock().unwrap().clear();
+            self.app.set_text_input_state(Default::default());
             self.app.show_soft_input(true);
         } else {
             self.app.hide_soft_input(true);

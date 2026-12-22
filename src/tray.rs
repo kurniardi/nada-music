@@ -267,7 +267,7 @@ pub fn finish_interaction() {
     INTERACTING.store(false, Ordering::Relaxed);
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
 mod desktop {
     use std::sync::Once;
 
@@ -355,6 +355,24 @@ mod desktop {
 
 #[cfg(not(target_os = "linux"))]
 use desktop::{Icon, build};
+/// Android has no tray: making the icon fails, as on a Linux desktop without one.
+#[cfg(target_os = "android")]
+mod desktop {
+    use super::{Now, Unsupported};
+
+    pub struct Icon;
+
+    impl Icon {
+        pub fn set_shown(&mut self, _shown: bool) {}
+
+        pub fn set_now(&mut self, _now: &Now) {}
+    }
+
+    pub fn build(_png: image::RgbaImage, _wake: impl Fn() + Send + Sync + Clone + 'static) -> anyhow::Result<Icon> {
+        Err(Unsupported("Android has no tray".into()).into())
+    }
+}
+
 
 #[cfg(target_os = "linux")]
 struct LinuxTray {

@@ -55,10 +55,10 @@ dialog-add-duplicates-body =
     }
 dialog-add-anyway = Trotzdem hinzufügen
 dialog-skip-duplicates = Duplikate überspringen
-dialog-move-downloads-title = ytm-rs heißt jetzt Aeri
+dialog-move-downloads-title = ytm-rs heißt jetzt Nada
 dialog-move-downloads-body = Deine heruntergeladene Musik liegt im alten Ordner. In den neuen verschieben?
 dialog-move-downloads-from = Alter Ordner
 dialog-move-downloads-to = Neuer Ordner
-dialog-move-downloads = Nach Aeri verschieben
+dialog-move-downloads = Nach Nada verschieben
 dialog-move-downloads-keep = Alten Ordner behalten
 dialog-move-downloads-moving = Deine Musik wird verschoben…

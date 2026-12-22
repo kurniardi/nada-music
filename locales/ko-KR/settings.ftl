@@ -352,8 +352,8 @@ settings-lastfm-allow = 브라우저에서 열린 Last.fm 페이지에서 Aeri�
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = 시간 내에 Last.fm 권한이 허용되지 않았습니다
 settings-lastfm-desc = 연주하는 내용을 Last.fm 프로필로 스크롤하세요.
-# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
-settings-lastfm-unavailable = 이 Aeri 빌드에서는 Last.fm을 사용할 수 없습니다.
+# When this copy of Nada was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = 이 Nada 빌드에서는 Last.fm을 사용할 수 없습니다.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
 settings-lastfm-signed-out = Last.fm에서 로그아웃되었습니다. 스크로블을 계속하려면 설정에서 다시 연결하세요.
 settings-disconnect = 연결 끊기

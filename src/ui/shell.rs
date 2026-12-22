@@ -595,6 +595,172 @@ fn forget_sidebar_w(app: &App) {
     let _ = std::fs::remove_file(app.backend.data_dir().join(SIDEBAR_W_FILE));
 }
 
+/// Whether the window is a phone's: Android, in a window too narrow for the sidebar beside a
+/// page. The sidebar gives way to [`tab_bar`] and the player bar to [`mini_bar`]. A tablet,
+/// or a phone on its side, keeps the desktop's layout.
+pub fn compact(ctx: &egui::Context) -> bool {
+    cfg!(target_os = "android") && ctx.content_rect().width() < 600.0
+}
+
+/// The height of [`tab_bar`].
+pub const TAB_BAR_H: f32 = 58.0;
+
+/// The phone's navigation: the sidebar's pages as tabs along the bottom of the screen.
+pub fn tab_bar(app: &mut App, ui: &mut Ui) {
+    let full = ui.max_rect();
+    ui.painter().hline(full.x_range(), full.top() + 0.5, egui::Stroke::new(1.0, theme::glass(0.08)));
+    let p = app.page.clone();
+    let settings = app.settings_open;
+    let tabs = [
+        (icon::HOUSE, crate::tr!("settings-home"), Page::Home, p == Page::Home),
+        (icon::COMPASS, crate::tr!("nav-explore"), Page::Explore, matches!(p, Page::Explore | Page::NewReleases | Page::Mood(_))),
+        (icon::LIBRARY, crate::tr!("nav-library"), Page::Library(LibTab::Playlists), matches!(p, Page::Library(_))),
+        (icon::SETTINGS, crate::tr!("settings-title"), Page::Settings, false),
+    ];
+    let w = full.width() / tabs.len() as f32;
+    for (i, (glyph, label, page, on)) in tabs.into_iter().enumerate() {
+        // Settings open over a page, as in the sidebar: that tab is the one you're on.
+        let on = if page == Page::Settings { settings } else { on && !settings };
+        let r = Rect::from_min_size(pos2(full.left() + w * i as f32, full.top()), vec2(w, full.height()));
+        let resp = named(ui.interact(r, ui.scope_id().with(("tab", i)), Sense::click()), label);
+        let s = theme::anim_bool(ui.ctx(), resp.id.with("s"), on, 0.2);
+        let c = theme::lerp_color(theme::text_dim(), theme::text(), s);
+        if resp.is_pointer_button_down_on() {
+            ui.painter().rect_filled(r.shrink2(vec2(10.0, 6.0)), theme::corner(12.0), theme::glass(0.08));
+        }
+        icon_at(ui, pos2(r.center().x, r.center().y - 9.0), glyph, 21.0, c);
+        let font = if on { theme::semibold(10.5) } else { theme::regular(10.5) };
+        let text = widgets::galley_based(ui, label, font, c, w - 8.0, widgets::ui_base());
+        ui.painter().galley(pos2(r.center().x - text.size().x / 2.0, r.center().y + 7.0), text, c);
+        if resp.clicked() {
+            app.actions.push(Action::Go(page));
+        }
+    }
+}
+
+/// The phone's player while Now playing is closed, a tile floating over the tabs: the cover,
+/// the song, play or pause, and next. A tap anywhere else on it, or a swipe up, opens Now playing, which has the rest.
+pub fn mini_bar(app: &mut App, ui: &mut Ui) {
+    let full = ui.max_rect().shrink2(vec2(8.0, 5.0));
+    if app.current().is_some() {
+        ui.painter().rect_filled(full, theme::corner(14.0), theme::glass(0.10));
+    }
+    let space = ui.interact(full, ui.scope_id().with("bar-np"), Sense::click());
+    if space.clicked() {
+        app.actions.push(Action::OpenNowPlaying(!app.np_open));
+    }
+    super::bar_swipe::swipe(app, ui.ctx(), full, "bar", None);
+    let Some(track) = app.current().cloned() else { return };
+    let status = app.audio.status.clone();
+    let total = status.duration().map(|d| d.as_secs_f32()).or(track.duration.map(|d| d as f32)).unwrap_or(0.0);
+    let pos = status.position_smooth().as_secs_f32().min(total.max(0.0));
+    let playing = app.playing();
+    if playing {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+    }
+    // How far the song is, along the tile's foot.
+    let line = Rect::from_min_max(pos2(full.left() + 14.0, full.bottom() - 3.0), pos2(full.right() - 14.0, full.bottom() - 1.0));
+    ui.painter().rect_filled(line, 0.0, theme::glass(0.12));
+    if total > 0.0 {
+        ui.painter().rect_filled(line.with_max_x(line.left() + line.width() * pos / total), 0.0, app.accent_color());
+    }
+    let mid = full.center().y - 1.0;
+    let side = (full.height() - 20.0).clamp(36.0, 52.0);
+    let art = Rect::from_min_size(pos2(full.left() + 10.0, mid - side / 2.0), Vec2::splat(side));
+    widgets::paint_song_cover(ui, art, &track, theme::thumb_radius() + 1.0);
+    // Wide enough for a thumb.
+    const TAP: f32 = 48.0;
+    let next_r = Rect::from_center_size(pos2(full.right() - 8.0 - TAP / 2.0, mid), Vec2::splat(TAP));
+    let play_r = next_r.translate(vec2(-TAP, 0.0));
+    let button = |ui: &mut Ui, r: Rect, salt: &str, glyph: char, size: f32, name: &str| {
+        let resp = named(ui.interact(r, ui.scope_id().with(salt), Sense::click()), name);
+        if resp.is_pointer_button_down_on() {
+            ui.painter().circle_filled(r.center(), TAP / 2.0 - 4.0, theme::glass(0.10));
+        }
+        icon_at(ui, r.center(), glyph, size, theme::text());
+        resp.clicked()
+    };
+    let (glyph, name) = if playing { (icon::PAUSE, crate::tr!("ui-pause")) } else { (icon::PLAY, crate::tr!("ui-play")) };
+    if button(ui, play_r, "mini-play", glyph, 24.0, name) {
+        app.actions.push(Action::TogglePlay);
+    }
+    if button(ui, next_r, "mini-next", icon::SKIP_FORWARD, 22.0, crate::tr!("ui-next")) {
+        app.next();
+    }
+    let x = art.right() + 12.0;
+    let room = (play_r.left() - 6.0 - x).max(0.0);
+    let title = widgets::galley_based(ui, &track.title, theme::semibold(14.5), theme::text(), room, widgets::ui_base());
+    let artist = widgets::galley_based(ui, &track.artist_line(), theme::regular(12.5), theme::text_dim(), room, widgets::ui_base());
+    ui.painter().galley(pos2(x, mid - title.size().y - 0.5), title, theme::text());
+    ui.painter().galley(pos2(x, mid + 1.5), artist, theme::text_dim());
+}
+
+/// The phone's player bar under Now playing: where the song is, to drag, and previous, play
+/// or pause, and next. The cover and the title are right above it, large.
+pub fn np_bar(app: &mut App, ui: &mut Ui) {
+    let full = ui.max_rect();
+    let Some(track) = app.current().cloned() else { return };
+    let status = app.audio.status.clone();
+    let total = status.duration().map(|d| d.as_secs_f32()).or(track.duration.map(|d| d as f32)).unwrap_or(0.0);
+    let pos = status.position_smooth().as_secs_f32().min(total.max(0.0));
+    let playing = app.playing();
+    if playing {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+    }
+    const TIME_W: f32 = 44.0;
+    let y = full.top() + 16.0;
+    let line = Rect::from_min_max(pos2(full.left() + 12.0 + TIME_W, y - 1.5), pos2(full.right() - 12.0 - TIME_W, y + 1.5));
+    let seek = named(ui.interact(line.expand2(vec2(6.0, 13.0)), ui.scope_id().with("np-seek"), Sense::click_and_drag()), crate::tr!("ui-seek"));
+    // Where the finger is along it, kept for the frame it lifts, which has no finger in it.
+    let held_id = seek.id.with("at");
+    // A tap too, which is down and up within one frame.
+    if (seek.is_pointer_button_down_on() || seek.clicked())
+        && let Some(p) = seek.interact_pointer_pos()
+    {
+        let f = ((p.x - line.left()) / line.width()).clamp(0.0, 1.0);
+        ui.ctx().data_mut(|d| d.insert_temp(held_id, f));
+    }
+    let held: Option<f32> = ui.ctx().data(|d| d.get_temp(held_id));
+    if !seek.is_pointer_button_down_on() && let Some(f) = held {
+        ui.ctx().data_mut(|d| d.remove::<f32>(held_id));
+        if total > 0.0 {
+            app.seek_to(std::time::Duration::from_secs_f32(f * total));
+        }
+    }
+    let shown = held.map_or(pos, |f| f * total);
+    let frac = if total > 0.0 { shown / total } else { 0.0 };
+    ui.painter().rect_filled(line, 1.5, theme::glass(0.18));
+    ui.painter().rect_filled(line.with_max_x(line.left() + line.width() * frac), 1.5, theme::text());
+    ui.painter().circle_filled(pos2(line.left() + line.width() * frac, y), if held.is_some() { 7.0 } else { 5.0 }, theme::text());
+    let dim = theme::text_dim();
+    ui.painter().text(pos2(full.left() + 14.0, y), egui::Align2::LEFT_CENTER, super::fmt_time(shown as u32), theme::regular(11.5), dim);
+    ui.painter().text(pos2(full.right() - 14.0, y), egui::Align2::RIGHT_CENTER, super::fmt_time(total as u32), theme::regular(11.5), dim);
+    let mid = pos2(full.center().x, (y + 12.0 + full.bottom()) / 2.0);
+    let r = ((full.bottom() - y - 16.0) / 2.0).clamp(18.0, 26.0);
+    let button = |ui: &mut Ui, dx: f32, salt: &str, glyph: char, size: f32, name: &str, filled: bool| {
+        let rect = Rect::from_center_size(mid + vec2(dx, 0.0), Vec2::splat(48.0));
+        let resp = named(ui.interact(rect, ui.scope_id().with(salt), Sense::click()), name);
+        let down = resp.is_pointer_button_down_on();
+        if filled {
+            ui.painter().circle_filled(rect.center(), if down { r - 2.0 } else { r }, theme::text());
+        } else if down {
+            ui.painter().circle_filled(rect.center(), 22.0, theme::glass(0.10));
+        }
+        icon_at(ui, rect.center(), glyph, size, if filled { theme::bg() } else { theme::text() });
+        resp.clicked()
+    };
+    if button(ui, -76.0, "np-prev", icon::SKIP_BACK, 24.0, crate::tr!("ui-previous"), false) {
+        app.prev();
+    }
+    let (glyph, name) = if playing { (icon::PAUSE, crate::tr!("ui-pause")) } else { (icon::PLAY, crate::tr!("ui-play")) };
+    if button(ui, 0.0, "np-play", glyph, 22.0, name, true) {
+        app.actions.push(Action::TogglePlay);
+    }
+    if button(ui, 76.0, "np-next", icon::SKIP_FORWARD, 24.0, crate::tr!("ui-next"), false) {
+        app.next();
+    }
+}
+
 /// The rail's width in this theme.
 pub fn rail_w(app: &App) -> f32 {
     app.look().app.nav_item.rail_px.max(60.0).max(super::titlebar::rail_min())
@@ -1283,14 +1449,18 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
         }
         #[cfg(target_os = "macos")]
         ui.add_space((36.0 + ui.spacing().item_spacing.x) * sidebar_collapse(app, ui.ctx()));
-        let back = icon_button(ui, icon::CHEVRON_LEFT, 20.0, crate::tr!("nav-back"), false);
+        // A phone's row is the search box's: the way back there is Android's own (its Back
+        // button or swipe), and the tabs.
+        let phone = compact(ui.ctx());
+        // Its place is still asked for below: there it's an empty one.
+        let back = if phone { ui.allocate_response(Vec2::ZERO, Sense::hover()) } else { icon_button(ui, icon::CHEVRON_LEFT, 20.0, crate::tr!("nav-back"), false) };
         if back.clicked() {
             app.nav_back(ui.ctx());
         }
-        if icon_button(ui, icon::CHEVRON_RIGHT, 20.0, crate::tr!("nav-forward"), false).clicked() {
+        if !phone && icon_button(ui, icon::CHEVRON_RIGHT, 20.0, crate::tr!("nav-forward"), false).clicked() {
             app.nav_forward();
         }
-        if refresh_button(ui).clicked() {
+        if !phone && refresh_button(ui).clicked() {
             app.refresh();
         }
         if show_logo && cfg!(target_os = "macos") {
@@ -1301,7 +1471,7 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
         // Room for the account button, and the window buttons when they're over this row;
         // in a narrow window the box gives way rather than run under them.
         let reserve = if in_notch { 0.0 } else { 50.0 } + super::titlebar::right_gap(ui.ctx(), ui.max_rect(), 20.0);
-        let narrowest = if super::titlebar::custom() { 120.0 } else { 240.0 };
+        let narrowest = if super::titlebar::custom() || phone { 120.0 } else { 240.0 };
         let sl = &app.look().app.search_look;
         let (lead, width) = search_box_layout(
             ui.max_rect().x_range(),

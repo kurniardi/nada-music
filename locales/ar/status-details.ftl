@@ -74,7 +74,7 @@ discord-view-album = عرض الألبوم
 status-kept-downloaded = يبقى منزَّلاً: الأغاني التي تُضاف إلى قائمة التشغيل هذه تُنزَّل أيضاً
 status-not-kept-downloaded = لم يعد يبقى منزَّلاً. الأغاني المنزَّلة من قبل تبقى
 status-resumed-at = المتابعة من حيث توقفت، عند { $time }
-status-downloads-moved = أصبحت الموسيقى الآن في مجلد Aeri
+status-downloads-moved = أصبحت الموسيقى الآن في مجلد Nada
 status-downloads-moved-but = { $count ->
     [zero] لم يتبقَّ أي ملف في المجلد القديم
     [one] تعذّر نقل ملف واحد، وما زال في المجلد القديم

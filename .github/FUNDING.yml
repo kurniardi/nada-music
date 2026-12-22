@@ -1,1 +1,10 @@
-ko_fi: grapedjuice
+# This drives the "Sponsor" button at the top of the GitHub repository.
+# Docs: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
+
+ko_fi: kerjaitumudah
+buy_me_a_coffee: kerjaitumudahcom
+custom:
+  - "https://saweria.co/kerjaitumudahcom"
+
+# Optional, add later:
+# github: [kurniardi]          # after you enable GitHub Sponsors

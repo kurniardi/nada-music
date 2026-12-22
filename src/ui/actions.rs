@@ -870,6 +870,9 @@ impl App {
             } else if self.queue.sel.on && self.queue_shown() {
                 // Picking in the queue: its Esc, not the panel behind the picks.
                 self.queue.sel.clear();
+            } else if cfg!(target_os = "android") {
+                // Android's Back arrives as Esc: with nothing left to close, it's the way back.
+                self.nav_back(ctx);
             } else {
                 self.np_open = false;
             }

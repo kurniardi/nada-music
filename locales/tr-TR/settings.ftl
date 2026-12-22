@@ -165,7 +165,7 @@ settings-0-db = 0 dB
 ## Speed and effects
 
 settings-playback-speed = Hız ve efektler
-settings-playback-speed-desc = Şarkıları daha hızlı veya daha yavaş, başka bir tonda veya yankıyla çalın; oynatıcı çubuğundaki düğmeden de erişilebilir. Şarkı sözleri senkronize kalır. Aeri her başladığında normale döner.
+settings-playback-speed-desc = Şarkıları daha hızlı veya daha yavaş, başka bir tonda veya yankıyla çalın; oynatıcı çubuğundaki düğmeden de erişilebilir. Şarkı sözleri senkronize kalır. Nada her başladığında normale döner.
 settings-speed = Hız
 settings-keep-pitch = Perdeyi koru
 settings-keep-pitch-desc = Daha tiz veya daha pes olmadan hızlanır ya da yavaşlar. Kapalıyken perde hıza göre değişir, plak gibi.
@@ -348,12 +348,12 @@ settings-app-icon-warp = Warp
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Bu bilgisayardaki bir Stream Deck eklentisinin oynatmayı kontrol etmesine izin verin.
 settings-lastfm-connected = Oynadığınız içerik { $name }'nin profiline aktarılıyor.
-settings-lastfm-allow = Tarayıcınızda açılan Last.fm sayfasında Aeri'ye izin verin.
+settings-lastfm-allow = Tarayıcınızda açılan Last.fm sayfasında Nada'ye izin verin.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm için zamanında izin verilmedi
 settings-lastfm-desc = Oynattığınız şeyi Last.fm profilinize scrobble yapın.
-# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
-settings-lastfm-unavailable = Last.fm bu Aeri derlemesinde kullanılamıyor.
+# When this copy of Nada was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = Last.fm bu Nada derlemesinde kullanılamıyor.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
 settings-lastfm-signed-out = Last.fm oturumunuzu kapattı. Scrobble’a devam etmek için Ayarlar’dan yeniden bağlayın.
 settings-disconnect = Bağlantıyı kes
@@ -414,7 +414,7 @@ settings-song-notifications-unavailable = Yüklü uygulamaya ihtiyaç var: Windo
 settings-song-notifications = Şarkı bildirimleri
 settings-close-to-tray-restart-desc = Wayland'de pencere yalnızca tepside gizlenebilir ve yeniden başlatmanın ardından geri gelebilir. O zamana kadar × onu en aza indirir.
 settings-title-bar = Başlık çubuğu
-settings-title-bar-desc = Pencerenin başlık çubuğunu ve düğmelerini kim çizer? Otomatik, masaüstünün hiçbir şey çizmediği yerlerde Aeri'ninkini kullanır (Wayland'de GNOME).
+settings-title-bar-desc = Pencerenin başlık çubuğunu ve düğmelerini kim çizer? Otomatik, masaüstünün hiçbir şey çizmediği yerlerde Nada'ninkini kullanır (Wayland'de GNOME).
 settings-title-bar-restart-desc = Başlık çubuğu bir sonraki başlangıçtan itibaren değişir.
 settings-collapse-sidebar = Kenar çubuğunu daralt
 settings-collapse-sidebar-desc = Dar pencereler için yalnızca kenar çubuğundaki simgeleri göster. Üstteki menü düğmesi de aynısını yapar.
@@ -469,11 +469,11 @@ settings-proxy = Vekil
 settings-proxy-use-system = Windows ayarlarını kullan
 settings-proxy-use-system-system = Sistem ayarlarını kullan
 settings-proxy-off = Proxy yok
-settings-proxy-desc = Aeri'nin getirdiği her şeyi bir proxy aracılığıyla gönderin: şarkılar, şarkı sözleri, oturum açma ve birlikte dinleme.
+settings-proxy-desc = Nada'nin getirdiği her şeyi bir proxy aracılığıyla gönderin: şarkılar, şarkı sözleri, oturum açma ve birlikte dinleme.
 settings-proxy-windows-uses = Windows, { $proxy }'yi kullanacak şekilde ayarlandı.
-settings-proxy-windows-none = Windows proxy kullanacak şekilde ayarlanmadığından Aeri doğrudan bağlanır.
+settings-proxy-windows-none = Windows proxy kullanacak şekilde ayarlanmadığından Nada doğrudan bağlanır.
 settings-proxy-environment-sets = Ortam { $proxy }'yi ayarlar.
-settings-proxy-environment-none = HTTPS_PROXY veya ALL_PROXY ayarlanmadığından Aeri doğrudan bağlanır.
+settings-proxy-environment-none = HTTPS_PROXY veya ALL_PROXY ayarlanmadığından Nada doğrudan bağlanır.
 settings-windows-proxy = Windows proxy
 settings-system-proxy = Sistem proxy'si
 settings-proxy-address = Proxy adresi
@@ -548,7 +548,7 @@ settings-updates-dev-build = Güncellemeler yalnızca yüklü veya taşınabilir
 settings-checking-for-updates = Güncellemeler kontrol ediliyor…
 settings-up-to-date = En son sürümdesiniz ({ $version }).
 settings-update-downloading = { $version } indiriliyor… { $percent }%
-settings-update-ready = { $version } Sürümü hazır. Aeri'yi kapattığınızda yüklenir.
+settings-update-ready = { $version } Sürümü hazır. Nada'yi kapattığınızda yüklenir.
 settings-update-available = { $version } Sürümü çıktı. { $step }
 settings-update-failed = Güncellemeler kontrol edilemedi: { $error }
 settings-update-rate-limited = GitHub ağınızdaki güncelleme denetimlerini sınırlıyor. { $minutes } dakika sonra yeniden deneyin.
@@ -564,7 +564,7 @@ settings-restart-to-update = Güncellemek için yeniden başlatın
 settings-download = İndir
 settings-check-now = Şimdi kontrol et
 settings-another-copy = Başka bir kopya
-settings-another-copy-desc = Aeri ayrıca { $kind }'den yüklenir. Bu kopyayı kaldırmak için { $cmd } komutunu çalıştırın
+settings-another-copy-desc = Nada ayrıca { $kind }'den yüklenir. Bu kopyayı kaldırmak için { $cmd } komutunu çalıştırın
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = .deb paketi
 settings-another-copy-arch = Arch paketi

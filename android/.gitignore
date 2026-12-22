@@ -1,0 +1,5 @@
+.gradle/
+build/
+local.properties
+# Built by cargo-android.sh from the Rust code.
+app/src/main/jniLibs/

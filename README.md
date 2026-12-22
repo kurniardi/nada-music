@@ -1,4 +1,115 @@
 <div align="center">
+
+# 🎵 Nada
+
+**YouTube Music for Android — fast, native, no hidden browser inside.**
+<br>
+**YouTube Music untuk Android — cepat, native, tanpa browser tersembunyi di dalam.**
+
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-5a3fff?style=flat-square)](LICENSE)
+![Platform: Android 8+](https://img.shields.io/badge/Android-8.0%2B%20(arm64)-3ddc84?style=flat-square&logo=android&logoColor=white)
+[![Fork of Aeri](https://img.shields.io/badge/fork%20of-Aeri%20(ytm--rs)-ff4e45?style=flat-square)](https://github.com/grapedjuice/ytm-rs)
+[![Sponsor / Donasi](https://img.shields.io/badge/❤_Sponsor-Donasi-ea4aaa?style=flat-square)](#-support--dukung)
+
+<table>
+  <tr>
+    <td><img src="docs/android/home.png" alt="Home" width="200"></td>
+    <td><img src="docs/android/search.png" alt="Search" width="200"></td>
+    <td><img src="docs/android/nowplaying.png" alt="Now playing with synced lyrics" width="200"></td>
+    <td><img src="docs/android/background.png" alt="Lock-screen and notification controls" width="200"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Home · Beranda</sub></td>
+    <td align="center"><sub>Search · Cari</sub></td>
+    <td align="center"><sub>Lyrics · Lirik</sub></td>
+    <td align="center"><sub>Background · Latar belakang</sub></td>
+  </tr>
+</table>
+
+</div>
+
+## 🇮🇩 Tentang
+
+**Nada** adalah pemutar YouTube Music untuk Android, dibangun dengan Rust. Ringan, cepat, dan **tidak** menjalankan browser tersembunyi seperti kebanyakan aplikasi sejenis. Nada adalah *fork* Android dari **[Aeri](https://github.com/grapedjuice/ytm-rs)** (`ytm-rs`) karya grapedjuice.
+
+## 🇬🇧 About
+
+**Nada** is a YouTube Music player for Android, built in Rust. It's light, fast, and does **not** run a hidden browser the way most similar apps do. Nada is the Android **fork** of **[Aeri](https://github.com/grapedjuice/ytm-rs)** (`ytm-rs`) by grapedjuice.
+
+## ✨ Fitur · Features
+
+| | |
+| --- | --- |
+| 🎵 | Putar lagu & video YouTube Music · Play YouTube Music songs and videos |
+| 📱 | Tampilan sentuh untuk ponsel · A touch layout made for phones |
+| 🔒 | Putar di latar belakang, kontrol di notifikasi & layar kunci · Background playback with notification and lock-screen controls |
+| 🎤 | Lirik tersinkron · Synced lyrics |
+| 🔑 | Masuk dengan Google — playlist & library ikut · Sign in with Google — your playlists and library come with you |
+| 🔎 | Cari lagu, album, artis · Search songs, albums and artists |
+
+## 📥 Pasang · Install
+
+**ID:** Unduh APK terbaru dari halaman **[Releases](../../releases)**, buka di ponsel, lalu izinkan "pasang dari sumber tak dikenal". Butuh Android 8.0+ (arm64).
+
+**EN:** Download the latest APK from the **[Releases](../../releases)** page, open it on your phone and allow "install from unknown sources". Needs Android 8.0+ (arm64).
+
+## ❤️ Support · Dukung
+
+**Nada gratis dan open-source.** Kalau aplikasi ini berguna buat Anda, dukungan apa pun sangat berarti dan membantu pengembangan berlanjut.
+
+**Nada is free and open-source.** If it's useful to you, any support is hugely appreciated and keeps development going.
+
+<p align="center">
+  <a href="https://ko-fi.com/kerjaitumudah"><img src="https://img.shields.io/badge/Ko--fi-Support-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
+  <a href="https://buymeacoffee.com/kerjaitumudahcom"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
+  <a href="https://saweria.co/kerjaitumudahcom"><img src="https://img.shields.io/badge/Saweria-Donasi-ff8c00?style=for-the-badge" alt="Donasi via Saweria"></a>
+</p>
+
+<p align="center"><sub>🌍 <b>Ko-fi</b> / <b>Buy Me a Coffee</b> for international supporters · 🇮🇩 <b>Saweria</b> untuk pendukung dari Indonesia</sub></p>
+
+> The **Sponsor** button at the top of this repository is set in [`.github/FUNDING.yml`](.github/FUNDING.yml). · Tombol **Sponsor** di atas repo diatur di `.github/FUNDING.yml`.
+
+## 🛠️ Build from source
+
+You need the [Rust toolchain](https://rustup.rs/) with the Android targets, the Android SDK and NDK, and [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk):
+
+```sh
+rustup target add aarch64-linux-android x86_64-linux-android
+cargo install cargo-ndk
+```
+
+Point `ANDROID_HOME` at your SDK and `ANDROID_NDK_HOME` at the NDK, then from the repo root build the native library and package the APK:
+
+```sh
+# For a phone (arm64), optimised:
+ABI=arm64-v8a sh android/cargo-android.sh build --lib --release
+# ...or for the emulator (x86_64), debug:
+sh android/cargo-android.sh build --lib
+
+# Then package the APK (needs Gradle and a JDK):
+cd android && gradle assembleDebug
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+## 🙏 Kredit · Credits
+
+Nada adalah fork dari **[Aeri](https://github.com/grapedjuice/ytm-rs)** (`ytm-rs`) oleh **grapedjuice**, berlisensi GPL-3.0. Pemutar, UI, dan integrasi YouTube Music semuanya karya Aeri — **semua kredit untuk aplikasinya ada pada grapedjuice dan kontributor Aeri.** Dukung proyek aslinya di [Ko-fi grapedjuice](https://ko-fi.com/grapedjuice).
+
+Nada is a fork of **[Aeri](https://github.com/grapedjuice/ytm-rs)** by **grapedjuice**, licensed GPL-3.0. The player, the UI and the YouTube Music integration are all Aeri's work — **all credit for the app itself goes to grapedjuice and Aeri's contributors.** Please support the original project on [grapedjuice's Ko-fi](https://ko-fi.com/grapedjuice).
+
+## 📄 Lisensi · License
+
+GPL-3.0, sama seperti Aeri · same as Aeri. See [LICENSE](LICENSE).
+
+> Nada is **not affiliated with or endorsed by** Aeri, YouTube or Google. Using it with YouTube Music is subject to [YouTube's Terms of Service](https://www.youtube.com/t/terms).
+> <br>Nada **tidak berafiliasi dengan** Aeri, YouTube, atau Google. Penggunaan dengan YouTube Music tunduk pada Ketentuan Layanan YouTube.
+
+---
+
+The rest of this README is Aeri's own, describing the desktop app that Nada is forked from.
+
+<div align="center">
   <img src="assets/icon/icon.png" alt="Aeri app icon" width="96">
   <h1>Aeri</h1>
   <p><strong>YouTube Music in a fast, native desktop app.</strong></p>

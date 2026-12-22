@@ -2795,6 +2795,8 @@ impl<'a> HeaderButton<'a> {
 /// given. Where the title wouldn't fit on one line beside them, those with an icon show only
 /// that. Returns the arrow clicks and which button was clicked.
 pub fn shelf_header_buttons(ui: &mut Ui, title: &str, strap: Option<&str>, strap_thumb: Option<&str>, arrows: Option<(bool, bool)>, buttons: &[HeaderButton], hide: Option<&mut bool>) -> ((bool, bool), Option<usize>) {
+    // A phone's shelves are swiped: no arrows to page them with.
+    let arrows = arrows.filter(|_| !super::shell::compact(ui.ctx()));
     let mut res = (false, false);
     let mut clicked = None;
     let look = &crate::preset::active().app;
@@ -2991,7 +2993,9 @@ pub fn h_scroll<R>(ui: &mut Ui, id: &str, nudge: i32, count: usize, item_width: 
     let visible = shelf_visible(full, item_width, gap);
     // Only whole cards or columns show: one cut off at the edge looks broken, not like a
     // hint that there's more (the arrows say that).
-    let viewport = (visible as f32 * step - gap).min(full);
+    // A phone's shelf is swiped, not paged: it runs the page's whole width, and the card
+    // cut off at its edge is the hint that there's more.
+    let viewport = if super::shell::compact(ui.ctx()) { full } else { (visible as f32 * step - gap).min(full) };
     let starts = shelf_page_starts(count, visible);
     let stops: Vec<f32> = starts.iter().map(|&s| s as f32 * step).collect();
     let page_widths = vec![viewport; stops.len()];

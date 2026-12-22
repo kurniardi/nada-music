@@ -242,6 +242,62 @@ pub fn describe(e: &anyhow::Error) -> String {
     }
 }
 
+/// Android stand-in for `native_tls`: OpenSSL isn't built there.
+// ponytail: connecting always fails, so casting says the speaker is unreachable.
+// Use rustls with a verifier that accepts the device's own certificate to make it work.
+#[cfg(target_os = "android")]
+mod native_tls {
+    use std::io::{Read, Write};
+
+    pub struct TlsStream<S>(S);
+
+    impl<S: Read> Read for TlsStream<S> {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.0.read(buf)
+        }
+    }
+
+    impl<S: Write> Write for TlsStream<S> {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.write(buf)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.0.flush()
+        }
+    }
+
+    impl<S> TlsStream<S> {
+        pub fn get_ref(&self) -> &S {
+            &self.0
+        }
+    }
+
+    pub struct TlsConnector;
+
+    impl TlsConnector {
+        pub fn builder() -> Self {
+            Self
+        }
+
+        pub fn danger_accept_invalid_certs(&mut self, _accept: bool) -> &mut Self {
+            self
+        }
+
+        pub fn danger_accept_invalid_hostnames(&mut self, _accept: bool) -> &mut Self {
+            self
+        }
+
+        pub fn build(&self) -> std::io::Result<Self> {
+            Ok(Self)
+        }
+
+        pub fn connect<S>(&self, _domain: &str, _stream: S) -> std::io::Result<TlsStream<S>> {
+            Err(std::io::Error::other("casting isn't available on Android yet"))
+        }
+    }
+}
+
 /// Cast's control channel to a speaker.
 struct Channel {
     tls: native_tls::TlsStream<TcpStream>,

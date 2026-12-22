@@ -6,6 +6,10 @@ license = "GPL-3.0-only"
 repository = "https://github.com/grapedjuice/ytm-rs"
 description = "Native YouTube Music client"
 
+# cdylib: what the Android activity loads.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
 [dependencies]
 anyhow = "1.0.104"
 base64 = "0.22.1"
@@ -23,7 +27,7 @@ localzone = "0.3.1"
 log = "0.4.34"
 memmap2 = "0.9.11"
 raw-window-handle = "0.6"
-reqwest = { version = "0.12", default-features = false, features = ["default-tls", "gzip", "json", "socks"] }
+reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "socks"] }
 rubato = "5.1.0"
 rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-aac", "symphonia-alac", "symphonia-flac", "symphonia-isomp4", "symphonia-mp3", "symphonia-pcm", "symphonia-wav"] }
 rquickjs = "0.14.0"
@@ -42,11 +46,10 @@ souvlaki = "0.8.3"
 tao = "0.37.1"
 tokio = { version = "1.53.2", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
 wry = "0.57.0"
-rfd = "0.17.2"
 url = "2.5.8"
 # The opt-in renderer: Vulkan, Metal on macOS (renderer.rs).
 wgpu = { version = "30.0.1", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "metal"] }
-tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "native-tls"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect"] }
 mp4ameta = "0.13.0"
 # Tags of Opus downloads (Vorbis comments in Ogg), and the Ogg pages they are written in.
 lofty = "0.25.5"
@@ -78,7 +81,6 @@ liblzma = { version = "0.4.9", features = ["static"] }
 # Network › Allow local network scan on).
 mdns-sd = "0.22.0"
 # Chromecast speakers' control channel is TLS (chromecast.rs); already here for reqwest.
-native-tls = "0.2"
 # AirPlay 2's transient pairing (SRP over RFC 5054's 3072-bit group) and its
 # encryption (airplay/pair.rs).
 num-bigint = "0.4.8"
@@ -130,7 +132,7 @@ objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSApplication", "NSBitmapImageRep", "NSButton", "NSControl", "NSGraphics", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSTrackingArea", "NSView", "NSWindow", "NSWorkspace"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSAppleEventDescriptor", "NSAppleEventManager", "NSGeometry", "NSObjCRuntime", "NSProcessInfo", "NSString", "NSUserDefaults"] }
 
-[target.'cfg(not(target_os = "linux"))'.dependencies]
+[target.'cfg(not(any(target_os = "linux", target_os = "android")))'.dependencies]
 # The tray icon on Windows and macOS.
 tray-icon = "0.26.1"
 
@@ -141,6 +143,23 @@ cpal = "0.18.2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+# Android port: OpenSSL, native file dialogs and the tray have no Android build,
+# so TLS is rustls there and the desktop-only crates stay out.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["default-tls"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
+rfd = "0.17.2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["rustls-tls-webpki-roots"] }
+eframe = { version = "0.37", default-features = false, features = ["android-game-activity"] }
+# Only to name `AndroidApp`; the vendored copy, as everywhere else.
+winit = { version = "0.30", default-features = false, features = ["android-game-activity"] }
+# No prebuilt QuickJS bindings exist for Android targets; generate them (needs LIBCLANG_PATH).
+rquickjs = { version = "0.14.0", features = ["bindgen"] }
 
 [profile.release]
 opt-level = 3
@@ -186,6 +205,7 @@ winresource = "0.1.31"
 # It also hears the X11 settings that come after it connects, and takes the cursor size
 # from them (#326): see the ytm-rs notes in vendor/winit/src/platform_impl/linux/x11/xdisplay.rs.
 [patch.crates-io]
+eframe = { path = "vendor/eframe" }
 epaint = { path = "vendor/epaint" }
 souvlaki = { path = "vendor/souvlaki" }
 winit = { path = "vendor/winit" }

@@ -448,6 +448,10 @@ fn centered(area: Rect, size: Vec2, frame: Vec2, scale: f32, zoom: f32) -> Place
 
 /// Below the full window's minimum size (points), with a little slack for rounding.
 fn too_small(size: Vec2) -> bool {
+    // A phone's window is the screen: it can't grow, and is never the strip.
+    if cfg!(target_os = "android") {
+        return false;
+    }
     size.x < crate::MIN_SIZE[0] - 1.0 || size.y < crate::MIN_SIZE[1] - 1.0
 }
 

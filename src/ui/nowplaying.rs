@@ -438,7 +438,8 @@ fn classic_header(app: &mut App, ui: &mut Ui, header: Rect, heard: &crate::model
         // Around the ⋯ button and where they'll show, a little below the header too.
         let near = Rect::from_min_max(pos2(ui.cursor().right() - full_w - 48.0, header.top()), pos2(menu_right + 24.0, header.bottom() + 24.0));
         let hovered = extras_hovered(ui.input(|i| i.pointer.hover_pos()), near, switch_at, open);
-        let t = theme::anim_bool(ui.ctx(), "np-header-extras", hovered || focused, 0.2);
+        // No pointer to come near on a phone: there they stay out.
+        let t = theme::anim_bool(ui.ctx(), "np-header-extras", hovered || focused || cfg!(target_os = "android"), 0.2);
         if t <= 0.0 {
             ui.ctx().data_mut(|d| d.insert_temp(id, (full_w, false, false)));
             return Rect::NOTHING;
@@ -518,13 +519,17 @@ fn header_extras(app: &mut App, ui: &mut Ui, full_w: f32, t: f32, alpha: f32, co
     }
     let chip = |ui: &mut Ui, label: &str, on: bool| if compact { super::titlebar::notch_chip(ui, label, on) } else { widgets::default_chip(ui, label, on) };
     let (g, name) = if app.fullscreen { (icon::SHRINK, crate::tr!("player-exit-full-screen")) } else { (icon::EXPAND, crate::tr!("player-full-screen")) };
-    let fs_btn = if compact { super::titlebar::notch_button(ui, g, 15.0, name, false) } else { icon_button(ui, g, 18.0, name, false) };
-    if fs_btn.clicked() {
-        let fs = !app.fullscreen;
-        app.set_fullscreen(ui.ctx(), fs);
+    let mut focused = false;
+    // Not on a phone, whose screen the app fills already: the room is the close arrow's.
+    if !cfg!(target_os = "android") {
+        let fs_btn = if compact { super::titlebar::notch_button(ui, g, 15.0, name, false) } else { icon_button(ui, g, 18.0, name, false) };
+        if fs_btn.clicked() {
+            let fs = !app.fullscreen;
+            app.set_fullscreen(ui.ctx(), fs);
+        }
+        ui.add_space(if compact { 2.0 } else { 8.0 });
+        focused = fs_btn.has_focus();
     }
-    ui.add_space(if compact { 2.0 } else { 8.0 });
-    let mut focused = fs_btn.has_focus();
     // Clicking the active chip again turns it off, leaving just the artwork. These look
     // the same in every theme.
     // Comments, rightmost of the three (right to left: drawn first), with Settings ›
@@ -565,7 +570,9 @@ fn header_extras(app: &mut App, ui: &mut Ui, full_w: f32, t: f32, alpha: f32, co
     // so this doesn't change as they slide.
     let heard = app.playing_track().cloned();
     let space = if compact { 2.0 } else { 6.0 };
-    if let Some(t) = heard
+    // Not on a phone: the row is the tabs' and the close arrow's there.
+    if !cfg!(target_os = "android")
+        && let Some(t) = heard
         && let Some(info) = app.stream_info_for(&t.id)
         && let Some(label) = info.short()
         && clears_switch(Rect::from_x_y_ranges((ui.cursor().right() - space - quality_pill_size(ui, &label, compact).x)..=ui.cursor().right() - space, ui.max_rect().y_range()), switch_at)
@@ -1008,7 +1015,9 @@ fn portrait_panel(look: &crate::preset::Preset, content: Rect, fullscreen: bool)
     let top_pad = (content.height() * 0.03).clamp(16.0, 48.0);
     // Up to about half the height, but the panel under it keeps 600 points at least: a few
     // lines even in a theme with large lyrics, in a window only just tall enough to stack.
-    let column = (content.height() * 0.48).min(content.height() - 600.0);
+    // A phone's screen is never that tall: there the cover comes first, the lyrics get the rest.
+    let panel_min = if cfg!(target_os = "android") { 260.0 } else { 600.0 };
+    let column = (content.height() * 0.48).min(content.height() - panel_min);
     let max_h = (column - top_pad - above - below - 16.0).max(100.0);
     let cs = &look.cover;
     // The theme's limit, but not its steps by window width: here the cover has the whole width.
@@ -1523,6 +1532,8 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
     let title_card = np.fullscreen_title_card.filter(|_| app.fullscreen).or(np.title_card);
     let pad = title_card.map_or(0.0, |c| c.pad);
     let w = side.min(col.width()).min(np.title_max_px.unwrap_or(f32::INFINITY)) - pad * 2.0;
+    // A phone's cover is small and its titles are no shorter: they run on to the screen's edge.
+    let w = if cfg!(target_os = "android") && title_card.is_none() { w.max(col.right() - 16.0 - art.left()) } else { w };
     let joined = title_card.is_some_and(|c| c.attached);
     let title_y = art.bottom().min(col.bottom() - title_px - artist_px - 24.0) + if joined { pad.max(12.0) } else { 22.0 };
     let line = track.artist_line();

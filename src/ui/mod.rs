@@ -3,6 +3,8 @@
 //! Layout: animated album-art background (shader.rs) → sidebar, top bar and page
 //! content → player bar → now-playing overlay (slides up) → toasts.
 
+#[cfg(target_os = "android")]
+mod android;
 mod ab_loop;
 mod account;
 mod actions;
@@ -1639,7 +1641,8 @@ impl App {
             hidden_since: None,
             trim: Trim::No,
             good_window: get("window"),
-            sidebar_collapsed: get("sidebar_collapsed").is_some_and(|v| v == "1"),
+            // A phone has no room for the open sidebar beside a page: it starts as the rail there.
+            sidebar_collapsed: get("sidebar_collapsed").map_or(cfg!(target_os = "android"), |v| v == "1"),
             update_checked: None,
             update_announced: false,
             update_seen: get("update_seen"),
@@ -2532,6 +2535,8 @@ impl eframe::App for App {
 
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         pace::frame(ctx);
+        #[cfg(target_os = "android")]
+        self.android_bridge();
         // Before anything is timed this frame: toasts and the recognize window expire here.
         theme::set_anim_speed(ctx, self.anim_speed);
         theme::set_rubber_band(ctx, self.rubber_band);
@@ -2984,6 +2989,16 @@ impl eframe::App for App {
         let beside_bar = app_style.sidebar_full_height && look.chrome.player_bar == crate::preset::PlayerBar::Floating && !self.fullscreen && !covered;
         // What of the sidebar is below the Settings sheet's region.
         let mut side_foot = None;
+        // On a phone the pages are tabs along the bottom, under the player bar.
+        let compact = shell::compact(&ctx);
+        // Not under Now playing, which covers the pages they lead to.
+        if compact && !self.fullscreen && !self.np_open {
+            egui::Panel::bottom("tabs").resizable(false)
+                .exact_size(shell::TAB_BAR_H)
+                .frame(egui::Frame::new().fill(theme::bg()))
+                .show_separator_line(false)
+                .show(ui, |ui| shell::tab_bar(self, ui));
+        }
         if !self.fullscreen && !beside_bar {
             let pages = theme::set_mode(&ctx, bar_light);
             let floating = look.chrome.player_bar == crate::preset::PlayerBar::Floating;
@@ -3005,7 +3020,8 @@ impl eframe::App for App {
             egui::Panel::bottom("player").resizable(false)
                 .exact_size(self.bar_height())
                 // Over now playing its fill goes on the bar's own layer, with the rest of it.
-                .frame(if over_np.is_some() && !floating { egui::Frame::new() } else { frame })
+                // A phone's tile floats over the tabs' own background.
+                .frame(if compact && !self.np_open { egui::Frame::new().fill(theme::bg()) } else if over_np.is_some() && !floating { egui::Frame::new() } else { frame })
                 .show_separator_line(false)
                 .show(ui, |ui| {
                     if bar_light != light {
@@ -3022,8 +3038,10 @@ impl eframe::App for App {
                             let mut bar = ui.new_child(egui::UiBuilder::new().layer_id(layer).max_rect(r));
                             bar.painter().add(frame.paint(r));
                             bar_layer_state(&ctx, layer, r);
-                            shell::player_bar(self, &mut bar, now)
+                            if compact { shell::np_bar(self, &mut bar) } else { shell::player_bar(self, &mut bar, now) }
                         }
+                        None if compact && !self.np_open => shell::mini_bar(self, ui),
+                        None if compact => shell::np_bar(self, ui),
                         None => shell::player_bar(self, ui, now),
                     }
                 });
@@ -3058,11 +3076,17 @@ impl eframe::App for App {
             let full_side = shell::sidebar_w(self, &ctx);
             let collapse = shell::sidebar_collapse(self, &ctx);
             let side_w = full_side - (full_side - shell::rail_w(self)) * collapse;
+            // A phone has the tab bar instead: the panel stays, empty and with no width, for
+            // what's placed by it below.
+            let (side_w, side_frame) = if compact { (0.0, egui::Frame::new()) } else { (side_w, side_frame) };
             let side = egui::Panel::left("nav").resizable(false)
                 .exact_size(side_w)
                 .frame(side_frame)
                 .show_separator_line(false)
                 .show(ui, |ui| {
+                    if compact {
+                        return;
+                    }
                     if let (Some([a, px]), Some(bg)) = (app_style.nav_item.cover_tint.filter(|_| !light && !self.flat_bg), self.bg.as_ref()) {
                         // The cover's blur showing through the top of the sidebar, fading out.
                         let r = ui.max_rect().expand2(egui::vec2(14.0, 0.0));
@@ -3074,7 +3098,7 @@ impl eframe::App for App {
                     shell::sidebar(self, ui)
                 });
             // Once it's all the way open, and Now Playing isn't over it: its edge drags.
-            if collapse < 0.01 && !shell::is_rail(self) && (np == 0.0 || shell::sidebar_resizing(&ctx)) {
+            if !compact && collapse < 0.01 && !shell::is_rail(self) && (np == 0.0 || shell::sidebar_resizing(&ctx)) {
                 shell::sidebar_resize_handle(self, &ctx, side.response.rect - side_frame.outer_margin);
             } else {
                 shell::sidebar_resize_settle(self, &ctx);
@@ -3124,7 +3148,7 @@ impl eframe::App for App {
             }
             let sheet = app_style.sheet.map_or((Color32::TRANSPARENT, 0), |[a, r]| (theme::glass(a), r as u8));
             let _content = egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(sheet.0).corner_radius(egui::CornerRadius { nw: sheet.1, ne: 0, sw: 0, se: 0 }).inner_margin(egui::Margin { left: 28, right: 0, top: titlebar::top_margin(14, 42.0), bottom: 0 }))
+                .frame(egui::Frame::new().fill(sheet.0).corner_radius(egui::CornerRadius { nw: sheet.1, ne: 0, sw: 0, se: 0 }).inner_margin(egui::Margin { left: if compact { 14 } else { 28 }, right: 0, top: titlebar::top_margin(14, 42.0), bottom: 0 }))
                 .show(ui, |ui| {
                     let glass = crate::shader::glass_ready() && !light;
                     let under_top = glass && app_style.glass.top_bar.is_some();
@@ -3186,7 +3210,7 @@ impl eframe::App for App {
         if self.np_open {
             self.settings_open = false;
         }
-        let under_bar = if self.fullscreen { 0.0 } else { self.bar_height() };
+        let under_bar = if self.fullscreen { 0.0 } else { self.bar_height() + if compact { shell::TAB_BAR_H } else { 0.0 } };
         pages::settings_sheet(self, &ctx, screen.with_max_y(screen.bottom() - under_bar));
         // A click on the sidebar closes it all the way down, beside the bar too.
         if let Some(r) = side_foot.filter(|_| self.settings_open) {

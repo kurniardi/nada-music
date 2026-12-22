@@ -1,5 +1,7 @@
 //! Page bodies. Every page fades and slides in when navigated to.
 
+#[cfg(target_os = "android")]
+use crate::rfd;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
@@ -5009,7 +5011,7 @@ fn settings_about(app: &mut App, ui: &mut Ui) {
         // The row only senses hover, so it's no extra Tab stop: the pill is the one for
         // the keyboard and screen readers.
         let (mut copy, mut on_pill) = (false, false);
-        let row = setting_row_response(ui, &format!("Aeri {version}"), Some(tr!("settings-about-tagline")), 210.0, |ui| {
+        let row = setting_row_response(ui, &format!("{} {version}", if cfg!(target_os = "android") { "Nada" } else { "Aeri" }), Some(tr!("settings-about-tagline")), 210.0, |ui| {
             let p = pill(ui, tr!("settings-copy"), Some(icon::COPY), false);
             (copy, on_pill) = (p.clicked(), p.contains_pointer());
         });
@@ -6132,16 +6134,24 @@ fn setting_row_response(ui: &mut Ui, title: &str, desc: Option<&str>, control_w:
     // more, as wide as it was last frame, so the text never runs under it.
     let drawn = ui.scope_id().with(("setting-control", title));
     let control_w = control_w.max(ui.data(|d| d.get_temp::<f32>(drawn)).unwrap_or(0.0));
-    let text_w = (w - control_w - 20.0).max(200.0);
+    // A phone's row has no 210 to keep free: the control gets what it took last frame, and
+    // one that leaves the text too little goes under it instead of over it.
+    let narrow = w < 420.0;
+    let used_id = drawn.with("used");
+    let last_used = ui.data(|d| d.get_temp::<f32>(used_id));
+    let control_w = if narrow { last_used.unwrap_or(control_w) } else { control_w };
+    let stacked = narrow && w - control_w - 20.0 < 170.0;
+    let text_w = if stacked { w } else if narrow { w - control_w - 20.0 } else { (w - control_w - 20.0).max(200.0) };
     let base = widgets::ui_base();
     let title_g = widgets::galley_based(ui, title, theme::semibold(14.5), theme::text(), text_w, base);
     // Up to three lines, and as many again for each line the description starts itself.
-    let desc_g = desc.map(|d| widgets::galley_wrapped_based(ui, d, theme::regular(12.5), theme::text_dim(), text_w, 3 * (1 + d.matches('\n').count()), base));
+    let desc_g = desc.map(|d| widgets::galley_wrapped_based(ui, d, theme::regular(12.5), theme::text_dim(), text_w, if narrow { 8 } else { 3 } * (1 + d.matches('\n').count()), base));
     let text_h = title_g.size().y + desc_g.as_ref().map_or(0.0, |g| g.size().y + 3.0);
-    let h = (text_h + 26.0).max(58.0);
+    const UNDER: f32 = 50.0;
+    let h = (text_h + 26.0).max(58.0) + if stacked { UNDER } else { 0.0 };
     let (rect, row) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
     let fade = if ui.is_enabled() { 1.0 } else { 0.45 };
-    let top = rect.center().y - text_h / 2.0;
+    let top = rect.center().y - if stacked { UNDER / 2.0 } else { 0.0 } - text_h / 2.0;
     // In a right-to-left language, the text starts at the right of its column.
     let x = |g: &egui::Galley| if base.is_some() { rect.left() + text_w - g.size().x } else { rect.left() };
     let title_pos = pos2(x(&title_g), top);
@@ -6150,10 +6160,18 @@ fn setting_row_response(ui: &mut Ui, title: &str, desc: Option<&str>, control_w:
         let desc_pos = pos2(x(&g), top + title_g.size().y + 3.0);
         widgets::galley_tipped(ui, desc_pos, g, theme::with_alpha(theme::text_dim(), fade), d);
     }
-    let ctl = Rect::from_min_max(pos2(rect.left() + text_w + 20.0, rect.top()), rect.max);
+    let ctl = if stacked {
+        Rect::from_min_max(pos2(rect.left(), rect.bottom() - UNDER - 4.0), pos2(rect.right(), rect.bottom() - 4.0))
+    } else {
+        Rect::from_min_max(pos2(rect.left() + text_w + 20.0, rect.top()), rect.max)
+    };
     let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(ctl).layout(egui::Layout::right_to_left(egui::Align::Center)));
     control(&mut cui);
     let used = cui.min_rect().width();
+    if narrow && last_used.is_none_or(|l| (l - used).abs() > 0.5) {
+        ui.data_mut(|d| d.insert_temp(used_id, used));
+        ui.ctx().request_repaint();
+    }
     if used > control_w + 0.5 {
         ui.data_mut(|d| d.insert_temp(drawn, used));
         ui.ctx().request_repaint();

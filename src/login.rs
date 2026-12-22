@@ -79,7 +79,43 @@ const SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWe
 pub const FLAG: &str = "--login";
 pub const SPOTIFY_FLAG: &str = "--login-spotify";
 
+/// Show the sign-in page in the Java side's own screen (`LoginActivity`, a WebView);
+/// `done` is called exactly once.
+// ponytail: asked for and answered through two files in the app's own folder, which the
+// activity looks for twice a second. JNI calls both ways if that wait is ever felt.
+#[cfg(target_os = "android")]
+pub fn spawn(site: Site, _profile_dir: PathBuf, done: impl FnOnce(Outcome) + Send + 'static) {
+    std::thread::Builder::new()
+        .name("login".into())
+        .spawn(move || {
+            let dir = crate::data_dir();
+            let (request, result) = (dir.join("login.request"), dir.join("login.result"));
+            let _ = std::fs::remove_file(&result);
+            let whole = if matches!(site, Site::Google) { "all" } else { "one" };
+            if let Err(e) = std::fs::write(&request, format!("{}\n{}\n{}\n{whole}\n", site.start(), site.home(), site.session_cookie())) {
+                return done(Outcome::Failed(format!("could not ask for the sign-in page: {e}")));
+            }
+            let text = loop {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                if let Ok(t) = std::fs::read_to_string(&result) {
+                    let _ = std::fs::remove_file(&result);
+                    break t;
+                }
+            };
+            let line = text.lines().next().unwrap_or_default();
+            done(if let Some(c) = line.strip_prefix("cookie ") {
+                Outcome::Cookie(c.to_owned())
+            } else if let Some(e) = line.strip_prefix("failed ") {
+                Outcome::Failed(e.to_owned())
+            } else {
+                Outcome::Cancelled
+            })
+        })
+        .expect("spawn login thread");
+}
+
 /// Show the sign-in window in a child process; `done` is called exactly once.
+#[cfg(not(target_os = "android"))]
 pub fn spawn(site: Site, profile_dir: PathBuf, done: impl FnOnce(Outcome) + Send + 'static) {
     std::thread::Builder::new()
         .name("login".into())

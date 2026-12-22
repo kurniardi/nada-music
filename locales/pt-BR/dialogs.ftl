@@ -55,10 +55,10 @@ dialog-add-duplicates-body =
     }
 dialog-add-anyway = Adicionar mesmo assim
 dialog-skip-duplicates = Pular repetidas
-dialog-move-downloads-title = O ytm-rs agora é Aeri
+dialog-move-downloads-title = O ytm-rs agora é Nada
 dialog-move-downloads-body = Suas músicas baixadas estão na pasta antiga. Mover para a nova?
 dialog-move-downloads-from = Pasta antiga
 dialog-move-downloads-to = Pasta nova
-dialog-move-downloads = Mover para Aeri
+dialog-move-downloads = Mover para Nada
 dialog-move-downloads-keep = Manter a pasta antiga
 dialog-move-downloads-moving = Movendo suas músicas…
