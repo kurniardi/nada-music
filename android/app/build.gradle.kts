@@ -15,8 +15,8 @@ android {
         applicationId = "id.nada.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.5.3-android"
+        versionCode = 3
+        versionName = "0.5.2-android"
     }
 
     compileOptions {
