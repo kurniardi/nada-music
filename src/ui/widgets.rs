@@ -3252,22 +3252,45 @@ fn remote_shown(ui: &Ui, url: &str, rect: Rect, radius: f32, uv: Rect, tint: Col
     remote_shown_with(ui, url, rect, radius, tint, |_| uv)
 }
 
+/// Fade state for a remote image, keyed by url: absent = never loaded, `Some(None)` =
+/// waiting for its first load, `Some(Some(t))` = fading in (or faded in) since `t`. The
+/// alpha to draw a ready image at, and the `Option<f64>` to store back (read next frame as
+/// the outer `Some`). Once an image has fully faded in it stays opaque, so when its texture
+/// is dropped under memory pressure and reloaded (scrolling a grid off and back) it
+/// reappears instead of fading in again.
+fn fade_ready(state: Option<Option<f64>>, now: f64, fade: f64) -> (f32, Option<f64>) {
+    match state {
+        Some(Some(t0)) if now - t0 < fade => (((now - t0) / fade) as f32, Some(t0)),
+        Some(Some(t0)) => (1.0, Some(t0)),
+        Some(None) => (0.0, Some(now)),
+        // Ready without ever being seen loading (already decoded): show it at once, and mark
+        // it seen so a later reload doesn't fade it in.
+        None => (1.0, Some(f64::NEG_INFINITY)),
+    }
+}
+
+/// While a remote image is still loading: whether to reset its state to waiting, and
+/// whether to show the loading shimmer. One that already faded in does neither, so its
+/// brief reload shows the quiet placeholder rather than a shimmer and another fade.
+fn fade_pending(state: Option<Option<f64>>) -> (bool, bool) {
+    match state {
+        Some(Some(_)) => (false, false),
+        _ => (true, true),
+    }
+}
+
 fn remote_shown_with(ui: &Ui, url: &str, rect: Rect, radius: f32, tint: Color32, uv_for: impl FnOnce(Vec2) -> Rect) -> bool {
     let fade = 0.22 / f64::from(theme::anim_speed());
     let ctx = ui.ctx();
     let now = ctx.input(|i| i.time);
     let id = egui::Id::unique(("img-fade", url));
+    let state = ctx.data(|d| d.get_temp::<Option<f64>>(id));
     match egui::Image::new(url).load_for_size(ctx, rect.size()) {
         Ok(egui::load::TexturePoll::Ready { texture }) => {
-            // Fade only what was seen loading; Some(None) = waiting, Some(Some(t)) = fading since t.
-            let a = match ctx.data(|d| d.get_temp::<Option<f64>>(id)) {
-                Some(Some(t0)) if now - t0 < fade => ((now - t0) / fade) as f32,
-                Some(None) => {
-                    ctx.data_mut(|d| d.insert_temp(id, Some(now)));
-                    0.0
-                }
-                _ => 1.0,
-            };
+            let (a, store) = fade_ready(state, now, fade);
+            // store is the Option<f64> itself: writing Some(store) would store the wrong type
+            // into another slot than the read above, leaving the cover stuck transparent.
+            ctx.data_mut(|d| d.insert_temp::<Option<f64>>(id, store));
             if a < 1.0 {
                 ctx.request_repaint();
             }
@@ -3275,14 +3298,64 @@ fn remote_shown_with(ui: &Ui, url: &str, rect: Rect, radius: f32, tint: Color32,
             paint_texture(ui, texture, rect, radius, uv, tint.gamma_multiply(theme::ease_out(a)));
         }
         Ok(egui::load::TexturePoll::Pending { .. }) => {
-            ctx.data_mut(|d| d.insert_temp::<Option<f64>>(id, None));
-            shimmer_band(ui, rect, radius, now);
+            let (reset, shimmer) = fade_pending(state);
+            if reset {
+                ctx.data_mut(|d| d.insert_temp::<Option<f64>>(id, None));
+            }
+            if shimmer {
+                shimmer_band(ui, rect, radius, now);
+            }
             ctx.request_repaint_after(std::time::Duration::from_millis(66));
         }
         // A failed image keeps its plain placeholder.
         Err(_) => return false,
     }
     true
+}
+
+#[cfg(test)]
+mod cover_fade_tests {
+    use super::{fade_pending, fade_ready};
+
+    #[test]
+    fn a_shown_cover_does_not_fade_again_after_its_texture_is_dropped() {
+        let fade = 0.22;
+        assert_eq!(fade_pending(None), (true, true));
+        assert_eq!(fade_ready(Some(None), 10.0, fade), (0.0, Some(10.0)));
+        let (a, _) = fade_ready(Some(Some(10.0)), 10.0 + fade / 2.0, fade);
+        assert!((a - 0.5).abs() < 1e-6, "{a}");
+        assert_eq!(fade_ready(Some(Some(10.0)), 11.0, fade), (1.0, Some(10.0)));
+        assert_eq!(fade_pending(Some(Some(10.0))), (false, false));
+        assert_eq!(fade_ready(Some(Some(10.0)), 50.0, fade), (1.0, Some(10.0)));
+        let (a, t0) = fade_ready(None, 5.0, fade);
+        assert_eq!(a, 1.0);
+        assert!(t0.is_some_and(f64::is_infinite));
+    }
+
+    /// Feeding each frame's stored value back as the next frame's state (as egui's
+    /// insert_temp/get_temp round-trip does) must run the fade to opaque and keep it there —
+    /// the stuck-transparent bug was a Ready frame never updating the slot the next read saw.
+    #[test]
+    fn the_fade_reaches_opaque_and_stays_across_frames() {
+        let fade = 0.22;
+        // The first load waits, then starts fading from zero once ready.
+        assert_eq!(fade_pending(None), (true, true));
+        let mut state = Some(None);
+        let mut t = 100.0;
+        let (a0, store) = fade_ready(state, t, fade);
+        assert_eq!(a0, 0.0);
+        state = Some(store);
+        // Later frames reach and hold full opacity, never falling back to transparent.
+        for _ in 0..5 {
+            t += fade;
+            let (a, store) = fade_ready(state, t, fade);
+            assert_eq!(a, 1.0, "stuck at {a} at t={t}");
+            state = Some(store);
+        }
+        // A reload of the seen cover comes straight back opaque.
+        assert_eq!(fade_pending(state), (false, false));
+        assert_eq!(fade_ready(state, t + 1000.0, fade).0, 1.0);
+    }
 }
 
 /// A loaded picture into `rect`, its corners rounded the way the theme rounds them.
