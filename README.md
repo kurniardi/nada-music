@@ -17,9 +17,9 @@
 
 <table>
   <tr>
-    <td><img src="docs/android/home.png" alt="Home" width="200"></td>
-    <td><img src="docs/android/search.png" alt="Search" width="200"></td>
-    <td><img src="docs/android/nowplaying.png" alt="Now playing with synced lyrics" width="200"></td>
+    <td><img src="docs/android/home.webp" alt="Home" width="200"></td>
+    <td><img src="docs/android/search.webp" alt="Search" width="200"></td>
+    <td><img src="docs/android/nowplaying.webp" alt="Now playing with synced lyrics" width="200"></td>
     <td><img src="docs/android/background.png" alt="Lock-screen and notification controls" width="200"></td>
   </tr>
   <tr>
